@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bài Tập Học Sinh Tiểu Học</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7; /* Nền sáng */
+        }
+        /* Style cho nút chính, có hiệu ứng đáng yêu cho trẻ em */
+        .btn-primary {
+            background-color: #4f46e5;
+            color: white;
+            padding: 1rem 2rem;
+            border-radius: 9999px;
+            font-weight: 700;
+            transition: all 0.2s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .btn-primary:hover {
+            background-color: #6366f1;
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
+            transform: translateY(-2px);
+        }
+        .btn-primary:active {
+            transform: translateY(0);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .card {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
+        }
+        .question-box {
+            min-height: 120px;
+        }
+        /* Custom scrollbar cho các bảng */
+        .custom-scroll::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .correct-answer {
+            color: #10b981; /* Màu xanh lá cây */
+            font-weight: 600;
+        }
+        .wrong-answer {
+            color: #ef4444; /* Màu đỏ */
+            font-weight: 600;
+        }
+        /* Matching drag-and-drop styles */
+        .matching-item {
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .dragging {
+            opacity: 0.7;
+            border: 2px dashed #4f46e5;
+        }
+    </style>
+    <!-- Firebase Imports -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, addDoc, onSnapshot, collection, query, where, getDocs, setDoc, updateDoc, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Thay thế bằng Cấu hình Firebase THỰC TẾ của bạn
+const firebaseConfig = {
+    apiKey: "YOUR_API_KEY",
+    authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+    projectId: "YOUR_PROJECT_ID",
+    storageBucket: "...",
+    messagingSenderId: "...",
+    appId: "..."
+};
+
+// Sử dụng các giá trị cứng (KHÔNG dùng biến môi trường __)
+const appId = 'my-unique-school-app'; // Đặt một tên ứng dụng cố định
+const initialAuthToken = null; // Bỏ qua token ban đầu
+
+        let app, db, auth;
+        let userId = null;
+        let isAuthReady = false;
+
+        // Bắt đầu ứng dụng
+        try {
+            // Đặt mức log cho Firebase để tiện theo dõi lỗi
+            setLogLevel('Debug');
+            app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+
+            window.firebaseApp = {
+                db,
+                auth,
+                appId,
+                getUserId: () => userId
+            };
+
+            // Hàm xử lý đăng nhập
+            const handleAuth = async () => {
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            };
+
+            // Lắng nghe trạng thái xác thực
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    userId = user.uid;
+                    isAuthReady = true;
+                    console.log("Firebase Auth Ready. User ID:", userId);
+                    // Sau khi auth xong, khởi tạo ứng dụng JavaScript chính
+                    if (window.initializeApp) {
+                        window.initializeApp();
+                    }
+                } else {
+                    // Nếu chưa đăng nhập, tiến hành đăng nhập
+                    handleAuth().catch(e => console.error("Firebase Sign In Error:", e));
+                }
+            });
+
+        } catch (error) {
+            console.error("Lỗi khởi tạo Firebase:", error);
+            // Vẫn cho phép ứng dụng chạy nhưng không có chức năng lưu dữ liệu
+            window.initializeApp = () => {
+                console.warn("Chức năng lưu trữ dữ liệu bị vô hiệu hóa do lỗi Firebase.");
+                const appContainer = document.getElementById('app');
+                if (appContainer) {
+                    appContainer.innerHTML = '<div class="text-center p-8 bg-red-100 text-red-700 rounded-lg">Lỗi kết nối đến cơ sở dữ liệu. Chức năng lưu trữ sẽ không hoạt động.</div>' + appContainer.innerHTML;
+                }
+                if (window.setupQuizApp) {
+                    window.setupQuizApp();
+                }
+            };
+            if (window.setupQuizApp) {
+                window.setupQuizApp();
+            }
+        }
+    </script>
+</head>
+<body class="p-4 md:p-8 min-h-screen">
+    <div id="app" class="max-w-4xl mx-auto">
+        <!-- Loader -->
+        <div id="loader" class="text-center p-8">
+            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-500 mx-auto"></div>
+            <p class="mt-4 text-gray-600">Đang tải ứng dụng...</p>
+        </div>
+        <!-- Nội dung ứng dụng sẽ được inject vào đây -->
+    </div>
+
+    <script>
+        // Mẫu câu hỏi mặc định
+        const defaultQuestions = [
+            // Trắc nghiệm (Multiple Choice - MCQ)
+            {
+                id: 1,
+                type: 'mcq',
+                question: 'Trong 4 số sau, số nào là số lớn nhất? 12, 5, 25, 8.',
+                options: ['12', '5', '25', '8'],
+                correctAnswer: '25'
+            },
+            // Điền từ vào chỗ trống (Fill-in-the-blank)
+            {
+                id: 2,
+                type: 'fill',
+                question: 'Gà con kêu [chip chip]. Bầu trời có màu [xanh].',
+                // Đáp án sẽ là: ['chip chip', 'xanh']
+            },
+            // Nối đáp án (Matching)
+            {
+                id: 3,
+                type: 'matching',
+                question: 'Nối tên con vật với nơi sống của chúng:',
+                left: ['A. Cá Voi', 'B. Hổ', 'C. Chim Đại Bàng'],
+                right: ['1. Bầu trời', '2. Đại dương', '3. Rừng sâu'],
+                correctMatches: {
+                    'A. Cá Voi': '2. Đại dương',
+                    'B. Hổ': '3. Rừng sâu',
+                    'C. Chim Đại Bàng': '1. Bầu trời'
+                }
+            },
+            // Trắc nghiệm 2
+            {
+                id: 4,
+                type: 'mcq',
+                question: 'Hình tam giác có bao nhiêu cạnh?',
+                options: ['2', '3', '4', '5'],
+                correctAnswer: '3'
+            },
+            // Điền từ vào chỗ trống 2
+            {
+                id: 5,
+                type: 'fill',
+                question: 'Thứ Hai, Thứ Ba, [Thứ Tư], Thứ Năm, Thứ Sáu.',
+            },
+        ];
+
+        let state = {
+            currentPage: 'home', // home, quiz, results, upload
+            questions: defaultQuestions,
+            currentQuestionIndex: 0,
+            userAnswers: {}, // { Qid: answer }
+            quizResults: null,
+            loading: false,
+            message: null,
+            resultsHistory: [] // Dữ liệu lịch sử từ Firestore
+        };
+
+        let db, auth, appId, userId;
+
+        // --- Firebase/Firestore Handlers (Mock Google Sheet Storage) ---
+
+        /**
+         * Lưu kết quả bài làm vào Firestore.
+         * @param {object} results - Kết quả bài làm.
+         */
+        async function saveResultsToFirestore(results) {
+            if (!db || !userId) {
+                console.error("Firestore chưa sẵn sàng hoặc User ID không tồn tại.");
+                return;
+            }
+
+            try {
+                setState({ loading: true, message: null });
+                const resultsCollectionPath = `artifacts/${appId}/public/data/quiz_results`;
+                
+                const docRef = await addDoc(collection(db, resultsCollectionPath), {
+                    userId: userId,
+                    timestamp: new Date().toISOString(),
+                    score: results.score,
+                    totalQuestions: results.totalQuestions,
+                    details: results.details,
+                });
+                console.log("Kết quả đã được lưu với ID: ", docRef.id);
+                setState({ message: 'Kết quả đã được lưu vào cơ sở dữ liệu!', loading: false });
+
+            } catch (e) {
+                console.error("Lỗi khi lưu kết quả vào Firestore:", e);
+                setState({ message: 'Lỗi khi lưu kết quả. Vui lòng thử lại.', loading: false });
+            }
+        }
+
+        /**
+         * Thiết lập lắng nghe lịch sử kết quả từ Firestore.
+         */
+        function setupResultsListener() {
+            if (!db || !userId) return;
+
+            const resultsCollectionPath = `artifacts/${appId}/public/data/quiz_results`;
+            const resultsQuery = query(collection(db, resultsCollectionPath));
+
+            // onSnapshot sẽ lắng nghe thay đổi trong thời gian thực
+            onSnapshot(resultsQuery, (snapshot) => {
+                const history = [];
+                snapshot.forEach((doc) => {
+                    history.push({ id: doc.id, ...doc.data() });
+                });
+                // Sắp xếp theo thời gian mới nhất trước
+                history.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                setState({ resultsHistory: history });
+                console.log("Lịch sử kết quả đã được cập nhật.");
+            }, (error) => {
+                console.error("Lỗi khi lắng nghe lịch sử kết quả:", error);
+            });
+        }
+
+        // --- Core Application Logic ---
+
+        /**
+         * Cập nhật trạng thái và re-render giao diện.
+         * @param {object} newState - Trạng thái mới (một phần hoặc toàn bộ).
+         */
+        function setState(newState) {
+            state = { ...state, ...newState };
+            render();
+        }
+
+        /**
+         * Bắt đầu bài kiểm tra.
+         */
+        function startQuiz() {
+            if (state.questions.length === 0) {
+                 setState({ message: 'Không có câu hỏi nào để bắt đầu!' });
+                 return;
+            }
+            // Reset trạng thái quiz
+            const questionsWithIds = state.questions.map((q, index) => ({ ...q, id: q.id || index + 1 }));
+            setState({
+                currentPage: 'quiz',
+                currentQuestionIndex: 0,
+                userAnswers: {},
+                quizResults: null,
+                questions: questionsWithIds,
+                message: null
+            });
+        }
+
+        /**
+         * Chuyển đến câu hỏi tiếp theo.
+         */
+        function nextQuestion() {
+            // Lưu câu trả lời hiện tại trước
+            saveCurrentAnswer();
+
+            if (state.currentQuestionIndex < state.questions.length - 1) {
+                setState({ currentQuestionIndex: state.currentQuestionIndex + 1 });
+            } else {
+                // Hoàn thành quiz
+                calculateResults();
+            }
+        }
+
+        /**
+         * Chuyển đến câu hỏi trước đó.
+         */
+        function prevQuestion() {
+            if (state.currentQuestionIndex > 0) {
+                // Lưu câu trả lời hiện tại trước
+                saveCurrentAnswer();
+                setState({ currentQuestionIndex: state.currentQuestionIndex - 1 });
+            }
+        }
+
+        /**
+         * Lưu câu trả lời của câu hỏi hiện tại vào state.
+         */
+        function saveCurrentAnswer() {
+            const currentQuestion = state.questions[state.currentQuestionIndex];
+            const answerInput = document.getElementById(`answer-input-${currentQuestion.id}`);
+            let answer = null;
+
+            if (currentQuestion.type === 'mcq' && answerInput) {
+                // Lấy giá trị của radio button được chọn
+                const selected = document.querySelector(`input[name="mcq-option-${currentQuestion.id}"]:checked`);
+                answer = selected ? selected.value : null;
+            } else if (currentQuestion.type === 'fill') {
+                // Lấy tất cả các ô điền
+                const inputs = document.querySelectorAll(`input[data-question-id="${currentQuestion.id}"][data-type="fill-input"]`);
+                answer = Array.from(inputs).map(input => input.value.trim());
+            } else if (currentQuestion.type === 'matching') {
+                // Lấy các cặp nối hiện tại từ state hoặc DOM
+                answer = state.userAnswers[currentQuestion.id] || {};
+            }
+
+            if (answer !== null) {
+                setState({
+                    userAnswers: {
+                        ...state.userAnswers,
+                        [currentQuestion.id]: answer
+                    }
+                });
+            }
+        }
+
+        /**
+         * Xử lý sự kiện thay đổi đáp án MCQ hoặc Fill.
+         */
+        function handleAnswerChange(questionId, value, index = null) {
+            const currentAnswer = state.userAnswers[questionId];
+            let newAnswer;
+
+            if (index !== null) {
+                // Fill-in-the-blank
+                newAnswer = Array.isArray(currentAnswer) ? [...currentAnswer] : [];
+                newAnswer[index] = value;
+            } else {
+                // MCQ
+                newAnswer = value;
+            }
+
+            setState({
+                userAnswers: {
+                    ...state.userAnswers,
+                    [questionId]: newAnswer
+                }
+            });
+        }
+
+        // --- Matching Logic (Drag and Drop) ---
+
+        let draggingMatchItem = null;
+
+        function handleMatchStart(event, item, questionId) {
+            draggingMatchItem = { item: item, questionId: questionId, isLeft: true };
+            event.dataTransfer.setData('text/plain', item);
+            event.currentTarget.classList.add('dragging');
+        }
+
+        function handleDrop(event, targetItem, questionId) {
+            event.preventDefault();
+            event.currentTarget.classList.remove('border-indigo-400');
+
+            if (draggingMatchItem && draggingMatchItem.questionId === questionId) {
+                const leftItem = draggingMatchItem.item;
+                const rightItem = targetItem;
+
+                const currentMatches = state.userAnswers[questionId] || {};
+                const newMatches = { ...currentMatches, [leftItem]: rightItem };
+
+                setState({
+                    userAnswers: {
+                        ...state.userAnswers,
+                        [questionId]: newMatches
+                    }
+                });
+            }
+            // Clear dragging state
+            if (document.querySelector('.dragging')) {
+                document.querySelector('.dragging').classList.remove('dragging');
+            }
+            draggingMatchItem = null;
+        }
+
+        function handleDragOver(event) {
+            event.preventDefault();
+            if (draggingMatchItem) {
+                event.currentTarget.classList.add('border-indigo-400');
+            }
+        }
+
+        function handleDragLeave(event) {
+            event.currentTarget.classList.remove('border-indigo-400');
+        }
+
+        function handleMatchRemove(questionId, leftItem) {
+            const currentMatches = state.userAnswers[questionId] || {};
+            const newMatches = { ...currentMatches };
+            delete newMatches[leftItem];
+
+            setState({
+                userAnswers: {
+                    ...state.userAnswers,
+                    [questionId]: newMatches
+                }
+            });
+        }
+
+        // --- Question Parsing and Validation ---
+
+        /**
+         * Trích xuất đáp án cho câu hỏi điền từ.
+         * Ví dụ: "Gà con kêu [chip chip]." -> ['chip chip']
+         */
+        function extractFillAnswers(questionText) {
+            const regex = /\[(.*?)\]/g;
+            const matches = [...questionText.matchAll(regex)];
+            return matches.map(match => match[1].trim());
+        }
+
+        /**
+         * Chuẩn hóa câu hỏi điền từ (loại bỏ các dấu ngoặc vuông).
+         */
+        function normalizeFillQuestion(questionText) {
+            return questionText.replace(/\[.*?\]/g, (match, offset, string) => {
+                // Thay thế [content] bằng một placeholder input
+                return '<input type="text" data-type="fill-input" class="inline-block w-24 p-1 border-b-2 border-indigo-300 focus:border-indigo-500 rounded-sm text-center" />';
+            });
+        }
+
+        /**
+         * Kiểm tra đáp án cho câu hỏi.
+         */
+        function checkAnswer(question, userAnswer) {
+            let isCorrect = false;
+            let correctCount = 0;
+            let totalCount = 1; // Mặc định là 1
+
+            if (question.type === 'mcq') {
+                isCorrect = userAnswer === question.correctAnswer;
+            } else if (question.type === 'fill') {
+                const correctAnswers = extractFillAnswers(question.question);
+                totalCount = correctAnswers.length;
+
+                if (Array.isArray(userAnswer)) {
+                    userAnswer.forEach((answer, index) => {
+                        // So sánh không phân biệt chữ hoa/chữ thường và khoảng trắng
+                        const normUser = answer ? answer.toLowerCase().replace(/\s/g, '') : '';
+                        const normCorrect = correctAnswers[index] ? correctAnswers[index].toLowerCase().replace(/\s/g, '') : '';
+
+                        if (normUser === normCorrect) {
+                            correctCount++;
+                        }
+                    });
+                }
+                isCorrect = correctCount === totalCount;
+            } else if (question.type === 'matching') {
+                totalCount = question.left.length;
+                if (userAnswer) {
+                    Object.entries(userAnswer).forEach(([left, right]) => {
+                        if (question.correctMatches[left] === right) {
+                            correctCount++;
+                        }
+                    });
+                }
+                isCorrect = correctCount === totalCount;
+            }
+
+            return { isCorrect, correctCount, totalCount };
+        }
+
+        /**
+         * Tính toán kết quả toàn bộ bài kiểm tra.
+         */
+        function calculateResults() {
+            let totalScore = 0;
+            const totalQuestions = state.questions.length;
+            const details = [];
+
+            state.questions.forEach((q) => {
+                const userAnswer = state.userAnswers[q.id];
+                const { isCorrect, correctCount, totalCount } = checkAnswer(q, userAnswer);
+
+                // Điểm cho mỗi câu hỏi là 1
+                if (isCorrect) {
+                    totalScore++;
+                }
+
+                details.push({
+                    id: q.id,
+                    type: q.type,
+                    question: q.question,
+                    userAnswer,
+                    isCorrect,
+                    correctCount,
+                    totalCount
+                });
+            });
+
+            const results = {
+                score: totalScore,
+                totalQuestions: totalQuestions,
+                details: details
+            };
+
+            setState({ currentPage: 'results', quizResults: results });
+
+            // Lưu kết quả vào Firestore (thay thế Google Sheet)
+            saveResultsToFirestore(results);
+        }
+
+        // --- Render Functions ---
+
+        /**
+         * Render giao diện cho câu hỏi Trắc nghiệm (MCQ).
+         */
+        function renderMCQQuestion(question) {
+            const userAnswer = state.userAnswers[question.id];
+
+            return `
+                <div class="space-y-4">
+                    ${question.options.map((option) => `
+                        <label class="flex items-center p-3 border-2 border-indigo-200 rounded-lg cursor-pointer bg-indigo-50 hover:bg-indigo-100 transition duration-150">
+                            <input
+                                type="radio"
+                                name="mcq-option-${question.id}"
+                                value="${option}"
+                                ${userAnswer === option ? 'checked' : ''}
+                                onclick="window.handleAnswerChange(${question.id}, '${option}')"
+                                class="h-5 w-5 text-indigo-600 focus:ring-indigo-500 border-gray-300"
+                            >
+                            <span class="ml-3 text-lg text-gray-800">${option}</span>
+                        </label>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        /**
+         * Render giao diện cho câu hỏi Điền từ vào chỗ trống (Fill-in-the-blank).
+         */
+        function renderFillQuestion(question) {
+            const normalizedHtml = normalizeFillQuestion(question.question);
+            const numInputs = extractFillAnswers(question.question).length;
+            const userAnswer = Array.isArray(state.userAnswers[question.id]) ? state.userAnswers[question.id] : Array(numInputs).fill('');
+
+            let inputIndex = 0;
+            const htmlWithInputs = normalizedHtml.replace(/<input.*?\/>/g, (match) => {
+                const index = inputIndex++;
+                const value = userAnswer[index] || '';
+
+                return `<input
+                    type="text"
+                    id="fill-input-${question.id}-${index}"
+                    data-question-id="${question.id}"
+                    data-type="fill-input"
+                    value="${value}"
+                    onchange="window.handleAnswerChange(${question.id}, this.value, ${index})"
+                    class="inline-block w-32 p-1 border-b-2 border-indigo-300 focus:border-indigo-500 rounded-sm text-center font-bold text-gray-700"
+                >`;
+            });
+
+            return `<p class="text-xl leading-loose">${htmlWithInputs}</p>`;
+        }
+
+        /**
+         * Render giao diện cho câu hỏi Nối đáp án (Matching).
+         */
+        function renderMatchingQuestion(question) {
+            const userMatches = state.userAnswers[question.id] || {};
+            const unmatchedLeft = question.left.filter(l => !Object.keys(userMatches).includes(l));
+            const unmatchedRight = question.right.filter(r => !Object.values(userMatches).includes(r));
+
+            const matchedPairs = Object.entries(userMatches).map(([left, right]) => ({ left, right }));
+
+            return `
+                <div class="flex flex-col md:flex-row gap-6">
+                    <!-- Cột trái (Nguồn - Left) -->
+                    <div class="flex-1 space-y-3 p-3 bg-gray-50 rounded-lg">
+                        <h4 class="font-semibold text-gray-600">Nguồn:</h4>
+                        ${unmatchedLeft.map(item => `
+                            <div class="matching-item p-3 bg-white border border-indigo-300 rounded-lg shadow-md hover:bg-indigo-50 transition"
+                                draggable="true"
+                                ondragstart="window.handleMatchStart(event, '${item}', ${question.id})">
+                                ${item}
+                            </div>
+                        `).join('')}
+                        ${matchedPairs.map(pair => `
+                            <div class="matching-item p-3 bg-green-100 border border-green-400 rounded-lg shadow-md cursor-default">
+                                ${pair.left}
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <!-- Khu vực nối (Kết quả) -->
+                    <div class="flex-1 space-y-3 p-3 bg-gray-50 rounded-lg">
+                        <h4 class="font-semibold text-gray-600">Đích:</h4>
+                        ${unmatchedRight.map(item => `
+                            <div class="p-3 bg-white border border-gray-300 rounded-lg shadow-md hover:border-indigo-400 transition"
+                                ondragover="window.handleDragOver(event)"
+                                ondragleave="window.handleDragLeave(event)"
+                                ondrop="window.handleDrop(event, '${item}', ${question.id})">
+                                ${item} (Thả vào đây)
+                            </div>
+                        `).join('')}
+                        ${matchedPairs.map(pair => `
+                            <div class="flex justify-between items-center p-3 bg-green-100 border border-green-400 rounded-lg shadow-md">
+                                <span class="text-green-800 font-medium">${pair.right}</span>
+                                <button class="text-red-500 hover:text-red-700 font-bold text-sm"
+                                    onclick="window.handleMatchRemove(${question.id}, '${pair.left}')">
+                                    Xóa (${pair.left})
+                                </button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <!-- Hiển thị các cặp đã nối -->
+                ${matchedPairs.length > 0 ? `
+                    <div class="mt-6 p-4 border border-blue-200 bg-blue-50 rounded-lg">
+                        <h4 class="font-semibold text-blue-800 mb-2">Các cặp đã nối:</h4>
+                        <ul class="list-disc ml-5 mt-1">
+                            ${matchedPairs.map(pair => `
+                                <li class="text-gray-700">${pair.left} <span class="font-bold text-indigo-600">-></span> ${pair.right}</li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                ` : ''}
+            `;
+        }
+
+
+        // --- Page Layouts ---
+
+        function renderHomePage() {
+            return `
+                <div class="card text-center">
+                    <h1 class="text-4xl font-extrabold text-indigo-700 mb-4">Chào mừng các bé!</h1>
+                    <p class="text-xl text-gray-600 mb-8">Cùng nhau làm bài tập vui vẻ nào!</p>
+
+                    ${userId ? `<p class="text-sm text-gray-500 mb-4">ID Học Sinh (dùng để lưu kết quả): <span class="font-mono text-indigo-500">${userId}</span></p>` : ''}
+
+                    <button class="btn-primary" onclick="window.startQuiz()">
+                        Bắt Đầu Bài Kiểm Tra (${state.questions.length} Câu)
+                    </button>
+
+                    <button class="text-indigo-600 hover:text-indigo-800 mt-4 block mx-auto font-medium" onclick="window.setState({currentPage: 'upload'})">
+                        Tải Lên Bộ Câu Hỏi Mới
+                    </button>
+
+                    <h2 class="text-2xl font-bold text-gray-700 mt-10 mb-4 border-b pb-2">Lịch Sử Bài Làm</h2>
+                    ${renderResultsHistory()}
+                </div>
+            `;
+        }
+
+        function renderQuizPage() {
+            const question = state.questions[state.currentQuestionIndex];
+            const total = state.questions.length;
+
+            let questionContent = '';
+            if (question.type === 'mcq') {
+                questionContent = renderMCQQuestion(question);
+            } else if (question.type === 'fill') {
+                questionContent = renderFillQuestion(question);
+            } else if (question.type === 'matching') {
+                questionContent = renderMatchingQuestion(question);
+            }
+
+            return `
+                <div class="card">
+                    <h1 class="text-2xl font-bold text-indigo-600 mb-4">
+                        Câu Hỏi ${state.currentQuestionIndex + 1} / ${total}
+                        <span class="text-sm text-gray-500 ml-2">(${question.type === 'mcq' ? 'Trắc nghiệm' : question.type === 'fill' ? 'Điền từ' : 'Nối đáp án'})</span>
+                    </h1>
+
+                    <div class="question-box p-4 border-2 border-indigo-400 bg-indigo-50 rounded-xl mb-6 shadow-inner">
+                        <p class="text-xl font-semibold text-gray-800">${question.question.replace(/\[.*?\]/g, '___')}</p>
+                    </div>
+
+                    <div id="question-render-area" class="pb-8">
+                        ${questionContent}
+                    </div>
+
+                    <!-- Nút điều hướng -->
+                    <div class="flex justify-between mt-6 pt-4 border-t">
+                        <button
+                            class="py-2 px-4 bg-gray-300 text-gray-700 font-semibold rounded-lg hover:bg-gray-400 disabled:opacity-50 transition"
+                            onclick="window.prevQuestion()"
+                            ${state.currentQuestionIndex === 0 ? 'disabled' : ''}
+                        >
+                            ← Quay Lại
+                        </button>
+                        <button
+                            class="py-2 px-6 ${state.currentQuestionIndex < total - 1 ? 'btn-primary' : 'bg-green-500 hover:bg-green-600'} text-white font-semibold rounded-lg transition"
+                            onclick="window.nextQuestion()"
+                        >
+                            ${state.currentQuestionIndex < total - 1 ? 'Tiếp Theo →' : 'Hoàn Thành'}
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderResultsPage() {
+            const results = state.quizResults;
+            if (!results) return renderHomePage();
+
+            const scorePercent = ((results.score / results.totalQuestions) * 100).toFixed(0);
+
+            return `
+                <div class="card text-center">
+                    <h1 class="text-4xl font-extrabold text-green-600 mb-4">Hoàn Thành!</h1>
+                    <p class="text-2xl text-gray-700 mb-8">
+                        Bạn đã đạt được: <span class="font-black text-5xl text-green-700">${results.score} / ${results.totalQuestions}</span>
+                    </p>
+                    <p class="text-xl mb-8 font-medium">Tỷ lệ chính xác: ${scorePercent}%</p>
+
+                    <button class="btn-primary" onclick="window.setState({currentPage: 'home'})">
+                        Quay Về Trang Chủ
+                    </button>
+
+                    ${state.message ? `<div class="mt-4 p-3 bg-indigo-100 text-indigo-700 rounded-lg font-medium">${state.message}</div>` : ''}
+
+                    <h2 class="text-2xl font-bold text-gray-700 mt-10 mb-4 border-b pb-2">Chi Tiết Bài Làm</h2>
+                    <div class="custom-scroll max-h-96 overflow-y-auto space-y-4 text-left">
+                        ${results.details.map((detail, index) => {
+                            const { isCorrect, correctCount, totalCount } = checkAnswer(state.questions.find(q => q.id === detail.id), detail.userAnswer);
+                            const correctMark = isCorrect ? '✔️' : '❌';
+                            const resultClass = isCorrect ? 'border-green-300 bg-green-50' : 'border-red-300 bg-red-50';
+
+                            let userAnswerDisplay = '';
+                            if (detail.type === 'mcq') {
+                                userAnswerDisplay = `Bạn chọn: <span class="${isCorrect ? 'correct-answer' : 'wrong-answer'}">${detail.userAnswer || 'Chưa trả lời'}</span>`;
+                            } else if (detail.type === 'fill') {
+                                userAnswerDisplay = `
+                                    Điền đúng: ${correctCount}/${totalCount}.
+                                    <br>
+                                    Đáp án của bạn: <span class="${isCorrect ? 'correct-answer' : 'wrong-answer'}">${(detail.userAnswer || []).filter(a => a).join(', ') || 'Chưa trả lời'}</span>
+                                `;
+                            } else if (detail.type === 'matching') {
+                                userAnswerDisplay = `
+                                    Nối đúng: ${correctCount}/${totalCount}.
+                                    <br>
+                                    Các cặp của bạn:
+                                    <ul class="list-disc ml-5 mt-1">
+                                        ${Object.entries(detail.userAnswer || {}).map(([left, right]) => `<li>${left} → ${right}</li>`).join('')}
+                                    </ul>
+                                `;
+                            }
+
+                            return `
+                                <div class="p-4 border ${resultClass} rounded-lg">
+                                    <div class="flex justify-between items-center mb-2">
+                                        <p class="font-bold text-lg text-gray-800">Câu ${index + 1}: ${detail.question.replace(/\[.*?\]/g, '___')}</p>
+                                        <span class="text-2xl">${correctMark}</span>
+                                    </div>
+                                    <p class="text-sm text-gray-600">${userAnswerDisplay}</p>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderUploadPage() {
+            const jsonExample = JSON.stringify(defaultQuestions, null, 2);
+
+            function uploadQuestions() {
+                const textarea = document.getElementById('question-json-input');
+                try {
+                    const newQuestions = JSON.parse(textarea.value);
+
+                    // Kiểm tra sơ bộ định dạng
+                    if (!Array.isArray(newQuestions) || newQuestions.some(q => !q.type || !q.question)) {
+                        throw new Error("Dữ liệu không phải là một mảng các câu hỏi hợp lệ.");
+                    }
+
+                    // Thêm ID cho câu hỏi
+                    const questionsWithIds = newQuestions.map((q, index) => ({ ...q, id: index + 1 }));
+
+                    setState({
+                        questions: questionsWithIds,
+                        currentPage: 'home',
+                        message: `Đã tải lên thành công ${questionsWithIds.length} câu hỏi mới!`
+                    });
+
+                } catch (error) {
+                    setState({ message: `LỖI TẢI LÊN: Vui lòng kiểm tra định dạng JSON. (${error.message})` });
+                    console.error("Lỗi khi tải lên câu hỏi:", error);
+                }
+            }
+
+            // Gán hàm vào window để gọi từ HTML
+            window.uploadQuestions = uploadQuestions;
+
+            return `
+                <div class="card">
+                    <h1 class="text-2xl font-bold text-indigo-600 mb-4">Tải Lên Bộ Câu Hỏi Mới</h1>
+                    <p class="text-gray-600 mb-6">Dán định dạng câu hỏi JSON vào ô bên dưới. (Lưu ý: Không thể tải file Google Sheet, nhưng bạn có thể dán dữ liệu JSON đã xuất ra.)</p>
+
+                    ${state.message && state.message.includes('LỖI') ? `<div class="p-3 bg-red-100 text-red-700 rounded-lg mb-4 font-medium">${state.message}</div>` : ''}
+
+                    <h3 class="font-bold text-gray-700 mb-2">Mẫu Định Dạng Câu Hỏi JSON:</h3>
+                    <pre class="bg-gray-100 p-3 rounded-lg text-xs custom-scroll overflow-x-auto max-h-40 mb-4 border">${jsonExample}</pre>
+
+                    <p class="font-semibold text-sm text-gray-700 mb-2">Quy tắc:</p>
+                    <ul class="text-sm text-gray-600 list-disc ml-5 mb-4 space-y-1">
+                        <li>**Điền từ:** Đáp án phải nằm trong ngoặc vuông, ví dụ: 'Gà con kêu [chip chip]'.</li>
+                        <li>**MCQ:** Phải có 'options' (mảng) và 'correctAnswer' (chuỗi).</li>
+                        <li>**Matching:** Phải có 'left', 'right' (mảng), và 'correctMatches' (object nối left-right).</li>
+                    </ul>
+
+                    <textarea id="question-json-input" rows="15" class="w-full p-3 border-2 border-gray-300 rounded-lg focus:border-indigo-500 text-sm" placeholder="Dán dữ liệu JSON của bạn vào đây...">${jsonExample}</textarea>
+
+                    <div class="flex justify-between mt-4">
+                        <button class="py-2 px-4 bg-gray-300 text-gray-700 font-semibold rounded-lg hover:bg-gray-400 transition" onclick="window.setState({currentPage: 'home', message: null})">
+                            ← Hủy Bỏ
+                        </button>
+                        <button class="btn-primary" onclick="window.uploadQuestions()">
+                            Tải Lên & Sử Dụng
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderResultsHistory() {
+            if (state.resultsHistory.length === 0) {
+                return '<p class="text-gray-500 italic">Chưa có kết quả bài làm nào được lưu.</p>';
+            }
+
+            return `
+                <div class="custom-scroll max-h-64 overflow-y-auto space-y-2 text-left mt-4">
+                    ${state.resultsHistory.map((res) => {
+                        const date = new Date(res.timestamp);
+                        const scorePercent = ((res.score / res.totalQuestions) * 100).toFixed(0);
+                        const resultColor = res.score / res.totalQuestions >= 0.7 ? 'text-green-600' : 'text-orange-500';
+
+                        return `
+                            <div class="p-3 bg-white border border-gray-200 rounded-lg shadow-sm flex justify-between items-center">
+                                <div>
+                                    <p class="font-semibold text-gray-800">Bài làm lúc: ${date.toLocaleString('vi-VN')}</p>
+                                    <p class="text-xs text-gray-500">ID: ${res.id.substring(0, 8)}...</p>
+                                </div>
+                                <div class="text-right">
+                                    <span class="font-bold text-lg ${resultColor}">${res.score} / ${res.totalQuestions}</span>
+                                    <span class="text-sm text-gray-500 ml-1">(${scorePercent}%)</span>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+
+        /**
+         * Hàm Render chính, quyết định giao diện hiển thị.
+         */
+        function render() {
+            const appContainer = document.getElementById('app');
+            let contentHtml = '';
+
+            switch (state.currentPage) {
+                case 'home':
+                    contentHtml = renderHomePage();
+                    break;
+                case 'quiz':
+                    contentHtml = renderQuizPage();
+                    break;
+                case 'results':
+                    contentHtml = renderResultsPage();
+                    break;
+                case 'upload':
+                    contentHtml = renderUploadPage();
+                    break;
+                default:
+                    contentHtml = renderHomePage();
+            }
+
+            // Giao diện chính của ứng dụng
+            appContainer.innerHTML = `
+                ${state.currentPage !== 'home' && state.currentPage !== 'upload' ? `
+                    <div class="flex justify-start mb-4">
+                        <button class="text-indigo-600 hover:text-indigo-800 font-medium text-sm" onclick="window.saveCurrentAnswer(); window.setState({currentPage: 'home', message: null})">
+                            ← Quay Về Trang Chủ
+                        </button>
+                    </div>
+                ` : ''}
+                ${state.loading ? `
+                    <div class="text-center p-8">
+                        <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-indigo-500 mx-auto"></div>
+                        <p class="mt-2 text-gray-600">Đang xử lý...</p>
+                    </div>
+                ` : contentHtml}
+            `;
+        }
+
+        /**
+         * Hàm khởi tạo chính sau khi Firebase đã sẵn sàng.
+         */
+        window.initializeApp = () => {
+            const { db: fdb, auth: fauth, appId: fAppId, getUserId } = window.firebaseApp;
+            db = fdb;
+            auth = fauth;
+            appId = fAppId;
+            userId = getUserId(); // Lấy userId sau khi auth
+            
+            // Xóa loader và bắt đầu ứng dụng
+            const loader = document.getElementById('loader');
+            if (loader) loader.style.display = 'none';
+
+            // Thiết lập listener lịch sử kết quả
+            setupResultsListener();
+
+            // Setup global functions for HTML access
+            window.setState = setState;
+            window.startQuiz = startQuiz;
+            window.nextQuestion = nextQuestion;
+            window.prevQuestion = prevQuestion;
+            window.handleAnswerChange = handleAnswerChange;
+            window.saveCurrentAnswer = saveCurrentAnswer;
+            window.handleMatchStart = handleMatchStart;
+            window.handleDrop = handleDrop;
+            window.handleDragOver = handleDragOver;
+            window.handleDragLeave = handleDragLeave;
+            window.handleMatchRemove = handleMatchRemove;
+            window.setupQuizApp = render; // Fallback for no-firebase case
+
+            // Bắt đầu render
+            render();
+        };
+
+        // Nếu Firebase chưa sẵn sàng, hàm initializeApp sẽ được gọi từ script module
+        // Nếu không có Firebase (trong môi trường không có biến global), gọi setupQuizApp ngay lập tức.
+        if (typeof window.firebaseApp === 'undefined' && typeof window.setupQuizApp === 'undefined') {
+            window.setupQuizApp = () => {
+                console.warn("Chế độ Offline: Không có kết nối Firebase.");
+                const loader = document.getElementById('loader');
+                if (loader) loader.style.display = 'none';
+                window.setState = setState;
+                window.startQuiz = startQuiz;
+                window.nextQuestion = nextQuestion;
+                window.prevQuestion = prevQuestion;
+                window.handleAnswerChange = handleAnswerChange;
+                window.saveCurrentAnswer = saveCurrentAnswer;
+                window.handleMatchStart = handleMatchStart;
+                window.handleDrop = handleDrop;
+                window.handleDragOver = handleDragOver;
+                window.handleDragLeave = handleDragLeave;
+                window.handleMatchRemove = handleMatchRemove;
+                render();
+            };
+            window.setupQuizApp();
+        }
+
+    </script>
+</body>
+</html>
